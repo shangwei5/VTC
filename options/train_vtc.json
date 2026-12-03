@@ -1,0 +1,44 @@
+{
+  "name": "vtc",
+  "output_root": "experiments",
+  "seed": 42,
+  "data": {
+    "frame_root": "datasets",
+    "train_manifests": "datasets/GenVideo-100K/csv",
+    "val_manifests": "datasets/GenVideo-Val/csv",
+    "val_real_manifest": "datasets/GenVideo-Val/csv/real_MSRVTT.csv",
+    "batch_size": 32,
+    "val_batch_size": 128,
+    "num_workers": 8,
+    "augmentation": {
+      "degradation_probability": 0.5,
+      "jpeg_quality": [
+        50,
+        95
+      ],
+      "noise_std": [
+        5.0,
+        50.0
+      ],
+      "blur_sigma": [
+        0.1,
+        3.0
+      ]
+    }
+  },
+  "train": {
+    "total_iter": 55000,
+    "freeze_iter": 5000,
+    "lr_last_stage": 0.0001,
+    "lr_head": 0.001,
+    "lr_early_backbone": 0.0001,
+    "lr_joint": 0.0003,
+    "phase1_cosine_period": 60000,
+    "phase2_cosine_period": 100000,
+    "eta_min": 1e-05,
+    "grad_clip": 1.0,
+    "print_every": 500,
+    "save_every": 5000,
+    "val_every": 5000
+  }
+}

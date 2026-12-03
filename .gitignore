@@ -1,0 +1,10 @@
+# data, training outputs, and evaluation results
+datasets/
+experiments/
+results/
+error.log
+
+# Python
+__pycache__/
+*.pyc
+.DS_Store
