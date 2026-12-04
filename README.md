@@ -4,7 +4,7 @@ Official PyTorch implementation of **Beyond Similarity: Rethinking Temporal
 Modeling for AI-Generated Video Detection**.
 
 <p align="center">
-  <a href="#"><img src="https://img.shields.io/badge/arXiv-Paper-b31b1b" alt="Paper on arXiv"></a>
+  <a href="https://arxiv.org/abs/2612.05826"><img src="https://img.shields.io/badge/arXiv-2612.05826-b31b1b" alt="Paper on arXiv"></a>
   <a href="https://shangwei5.github.io/VTC-project-page/"><img src="https://img.shields.io/badge/Project-Page-green" alt="Project page"></a>
   <a href="https://huggingface.co/datasets/shangwei5/VTC-test-frames"><img src="https://img.shields.io/badge/%F0%9F%A4%97%20Hugging%20Face-Test%20frames-yellow" alt="Test frames on Hugging Face"></a>
   <a href="checkpoints/vtc.pth"><img src="https://img.shields.io/badge/Model-vtc.pth-blue" alt="Trained model"></a>
@@ -251,6 +251,12 @@ the FFmpeg scene score at a threshold of 0.35 and writes `csv/<collection>.csv`.
 If you use this code, the trained model, or GenVideo-SN, please cite our paper:
 
 ```bibtex
+@article{shang2026vtc,
+  author  = {Shang, Wei and Li, Zhiyuan and Huang, Jincheng and Zhu, Dongliang and He, Shengfeng},
+  title   = {Beyond Similarity: Rethinking Temporal Modeling for {AI}-Generated Video Detection},
+  journal = {arXiv preprint arXiv:2612.05826},
+  year    = {2026}
+}
 ```
 
 Please also cite the datasets you use:
