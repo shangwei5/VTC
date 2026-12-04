@@ -126,8 +126,10 @@ of content after black-border removal) is not evaluated and is never replaced
 by another video; such videos are listed in the log. A collection with such
 videos is evaluated on its first n usable real and first n usable generated
 videos, where n is the smaller of the two numbers. On GenVideo-SN, 16 videos
-cannot be used (one real video and 15 of WildScrape), so 7,341 generated and
-999 distinct real videos are evaluated; AI-Artist is unaffected.
+cannot be used (one real video and 15 of WildScrape); the real video is shared
+by Crafter, Gen2 and Lavie, so one further generated video of each of these
+collections is left out to keep them balanced. This gives 7,341 generated and
+999 distinct real videos for evaluation; AI-Artist is unaffected.
 
 The results are written to `results/vtc/results.txt`, and the score of every
 video to `results/vtc/scores.csv`. Use `--benchmarks` (any of `genvideo_sn`,
