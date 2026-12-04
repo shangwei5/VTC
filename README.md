@@ -114,6 +114,14 @@ One run reports all results of the paper for VTC:
   (σ 10, 30, 50 on the 0–255 scale), and their mean over the nine conditions.
   Each frame is degraded after resizing, with a fixed seed per video.
 
+**Evaluation subset.** Videos without a valid shot (at least eight frames
+spanning at least 7/24 s) are excluded: 48 generated videos of GenVideo-SN and
+one video of AI-Artist. For each generated collection, the first N eligible
+generated videos in the manifest are paired with the first N real videos, where
+N is the number of eligible generated videos, capped at 1,000. This gives 7,359
+generated and 1,000 distinct real videos for GenVideo-SN and 379 videos for
+AI-Artist; the released test frames contain exactly these videos.
+
 The results are written to `results/vtc/results.txt`, and the score of every
 video to `results/vtc/scores.csv`. Use `--benchmarks` (any of `genvideo_sn`,
 `ai_artist`, `degradation`) to run only some of them.
