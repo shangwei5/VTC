@@ -114,22 +114,10 @@ One run reports all results of the paper for VTC:
   (σ 10, 30, 50 on the 0–255 scale), and their mean over the nine conditions.
   Each frame is degraded after resizing, with a fixed seed per video.
 
-**Evaluation subset.** One of the 380 AI-Artist videos is excluded during
-preprocessing, and 48 generated videos of GenVideo-SN without a valid shot (at
-least eight frames spanning at least 7/24 s) are excluded. For each generated collection, the first N eligible
-generated videos in the manifest are paired with the first N real videos, where
-N is the number of eligible generated videos, capped at 1,000. This gives 7,359
-generated and 1,000 distinct real videos for GenVideo-SN and 379 videos for
-AI-Artist; the released test frames contain exactly these videos. A video whose
-clip cannot be used (a frame with an aspect ratio above 6, or less than 8 pixels
-of content after black-border removal) is not evaluated and is never replaced
-by another video; such videos are listed in the log. A collection with such
-videos is evaluated on its first n usable real and first n usable generated
-videos, where n is the smaller of the two numbers. On GenVideo-SN, 16 videos
-cannot be used (one real video and 15 of WildScrape); the real video is shared
-by Crafter, Gen2 and Lavie, so one further generated video of each of these
-collections is left out to keep them balanced. This gives 7,341 generated and
-999 distinct real videos for evaluation; AI-Artist is unaffected.
+**Evaluation subset.** The manifests define the test videos, and the released
+test frames contain exactly these videos. Each collection is evaluated on equal
+numbers of real and generated videos; a video whose frames cannot be used is
+skipped rather than replaced and is listed in the log.
 
 The results are written to `results/vtc/results.txt`, and the score of every
 video to `results/vtc/scores.csv`. Use `--benchmarks` (any of `genvideo_sn`,
