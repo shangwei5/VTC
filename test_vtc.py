@@ -2,7 +2,13 @@
 robustness to degradations on GenVideo-SN.
 
 Accuracy. Every generated collection is evaluated with an equal number of real
-videos. The script reports, per collection and as the mean over collections:
+videos. A video whose clip cannot be used (data/frames.py: a frame with an
+aspect ratio above 6, or less than 8 pixels of content after black-border
+removal) is never replaced by another video; it is listed in the log and in
+scores.csv. If a collection has such videos, the first n usable real and the
+first n usable generated videos, in manifest order, are evaluated, where n is
+the smaller of the two numbers of usable videos. The script reports, per
+collection and as the mean over collections:
   ACC   balanced accuracy at a threshold of 0.5, (TPR + 1 - FPR) / 2
   AP    average precision
   AUROC area under the ROC curve
@@ -105,14 +111,37 @@ def cuda_time(function):
 
 @torch.no_grad()
 def predict(model, normalize, dataset, num_workers):
+    """Score of every row of `dataset.df` (NaN for an unusable video) and the
+    reason why a video is unusable ('' for a usable one)."""
     loader = DataLoader(dataset, batch_size=1, shuffle=False,
                         num_workers=num_workers, pin_memory=True)
-    labels, scores = [], []
-    for frames, label in loader:
-        frames = normalize(frames.cuda(non_blocking=True))
-        scores.append(torch.sigmoid(model(frames)).item())
-        labels.append(int(label))
-    return np.asarray(labels), np.asarray(scores)
+    scores = np.full(len(dataset), np.nan)
+    reasons = [None] * len(dataset)
+    for frames, label, index, reason in loader:
+        index, reason = int(index), reason[0]
+        if reasons[index] is not None or \
+                int(label) != int(dataset.df['label'].iloc[index]):
+            raise RuntimeError(f'Video {index} was read twice or mislabeled')
+        reasons[index] = reason
+        if not reason:
+            frames = normalize(frames.cuda(non_blocking=True))
+            scores[index] = torch.sigmoid(model(frames)).item()
+    if any(r is None for r in reasons):
+        raise RuntimeError('Some videos were not read')
+    return scores, reasons
+
+
+def balanced(labels, usable):
+    """Mask of the evaluated videos: the first n usable real and the first n
+    usable generated videos, in manifest order, where n is the smaller of the
+    two numbers of usable videos."""
+    real = np.flatnonzero(usable & (labels == 0))
+    fake = np.flatnonzero(usable & (labels == 1))
+    count = min(len(real), len(fake))
+    used = np.zeros(len(labels), dtype=bool)
+    used[real[:count]] = True
+    used[fake[:count]] = True
+    return used
 
 
 def metrics(labels, scores):
@@ -127,20 +156,45 @@ def evaluate(args, model, normalize, title, collections, csv_root, log,
              writer, degradation=None):
     """Accuracy per collection; returns the test datasets and the means."""
     log(title)
-    log(f'  {"Collection":<18}' + ''.join(f'{m:>8}' for m in METRICS))
-    records, datasets = [], []
+    log(f'  {"Collection":<18}' + ''.join(f'{m:>8}' for m in METRICS)
+        + f'{"Real":>7}{"Gen.":>7}')
+    records, datasets, notes = [], [], []
     for name, file_name in collections:
         dataset = TestDataset(os.path.join(csv_root, file_name), args.real_csv,
-                              args.frame_root, args.seed, degradation)
+                              args.frame_root, args.seed, degradation,
+                              replace_unreadable=False)
         datasets.append(dataset)
-        labels, scores = predict(model, normalize, dataset, args.num_workers)
-        records.append(metrics(labels, scores))
-        for path, label, score in zip(dataset.df['content_path'], labels, scores):
-            writer.writerow([title, name, path, label, f'{score:.8f}'])
+        scores, reasons = predict(model, normalize, dataset, args.num_workers)
+        df = dataset.df
+        labels = df['label'].to_numpy().astype(int)
+        used = balanced(labels, np.array([not r for r in reasons]))
+        evaluated = df[used]
+        if evaluated['video_id'].duplicated().any() or \
+                evaluated['content_path'].duplicated().any():
+            raise RuntimeError(f'{name}: duplicate test videos')
+        counts = [int(np.sum(labels[used] == k)) for k in (0, 1)]
+        if counts[0] != counts[1] or not counts[0]:
+            raise RuntimeError(f'{name}: unbalanced test set {counts}')
+        records.append(metrics(labels[used], scores[used]))
+        for i, row in enumerate(df.itertuples()):
+            status = (reasons[i] and f'unusable: {reasons[i]}') or \
+                ('evaluated' if used[i] else 'not evaluated (balancing)')
+            score = '' if np.isnan(scores[i]) else f'{scores[i]:.8f}'
+            writer.writerow([title, name, row.video_id, row.content_path,
+                             labels[i], score, int(used[i]), status])
+            if reasons[i]:
+                notes.append(f'    {name}: {row.video_id} '
+                             f'({"generated" if labels[i] else "real"}), '
+                             f'{reasons[i]}')
         log(f'  {name:<18}' + ''.join(
-            f'{100 * records[-1][m]:8.2f}' for m in METRICS))
+            f'{100 * records[-1][m]:8.2f}' for m in METRICS)
+            + f'{counts[0]:7d}{counts[1]:7d}')
     mean = {m: np.mean([r[m] for r in records]) for m in METRICS}
     log(f'  {"Mean":<18}' + ''.join(f'{100 * mean[m]:8.2f}' for m in METRICS))
+    if notes:
+        log('  Unusable videos, not evaluated:')
+        for note in notes:
+            log(note)
     log('')
     return datasets, mean
 
@@ -223,8 +277,8 @@ def main():
             result_file.write(message + '\n')
 
         writer = csv.writer(score_file)
-        writer.writerow(['benchmark', 'collection', 'content_path', 'label',
-                         'score'])
+        writer.writerow(['benchmark', 'collection', 'video_id', 'content_path',
+                         'label', 'score', 'evaluated', 'status'])
         if 'genvideo_sn' in args.benchmarks:
             datasets, _ = evaluate(args, model, normalize, 'GenVideo-SN',
                                    GENVIDEO_SN, args.genvideo_sn_csv, log,

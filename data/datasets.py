@@ -10,7 +10,7 @@ import pandas as pd
 import torch
 from torch.utils.data import Dataset
 
-from data.frames import read_clip, read_frames
+from data.frames import read_clip, read_frames, unusable_reason
 from data.sampling import CLIP_LEN, has_valid_shot, sample_clip, value_is_true
 
 MAX_VIDEOS_PER_CLASS = 1000
@@ -123,10 +123,16 @@ class TestDataset(Dataset):
     """One generated collection and an equal number of real videos (at most
     1,000 each, in manifest order). Shots and frames are fixed by `seed`.
     With `degradation` = (kind, level), every frame is degraded after
-    resizing, with seed `seed` + video index."""
+    resizing, with seed `seed` + video index.
+
+    `replace_unreadable` sets what happens to a video whose clip cannot be
+    used (see `read_frames`). True, for validation during training: the next
+    video is read instead. False, for testing (test_vtc.py): every item is
+    (frames, label, index, reason) for row `index` of `df`; an unusable video
+    gives empty frames and the reason, and is never replaced."""
 
     def __init__(self, fake_manifest, real_manifest, frame_root=None,
-                 seed=42, degradation=None):
+                 seed=42, degradation=None, replace_unreadable=True):
         fake = load_manifest(fake_manifest, frame_root)
         real = load_manifest(real_manifest, frame_root)
         count = min(len(fake), len(real), MAX_VIDEOS_PER_CLASS)
@@ -136,18 +142,24 @@ class TestDataset(Dataset):
                             ignore_index=True)
         self.seed = seed
         self.degradation = degradation
+        self.replace_unreadable = replace_unreadable
 
     def __len__(self):
         return len(self.df)
 
     def __getitem__(self, index):
-        """uint8 frames and label."""
+        """uint8 frames and label (and, for testing, index and reason)."""
         row = self.df.iloc[index]
         transform = (build_degradation(*self.degradation, self.seed + index)
                      if self.degradation else None)
-        frames = read_frames(row['content_path'],
-                             sample_clip(row, train=False, seed=self.seed),
-                             transform)
+        indices = sample_clip(row, train=False, seed=self.seed)
+        frames = read_frames(row['content_path'], indices, transform)
+        label = torch.FloatTensor([int(row['label'])])
+        if not self.replace_unreadable:
+            if frames is None:
+                return (torch.zeros(0, dtype=torch.uint8), label, index,
+                        unusable_reason(row['content_path'], indices))
+            return frames, label, index, ''
         if frames is None:   # unreadable video: use the next one
             return self[(index + 1) % len(self)]
-        return frames, torch.FloatTensor([int(row['label'])])
+        return frames, label

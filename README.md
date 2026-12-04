@@ -26,11 +26,11 @@ MLP classifies.
 
 | | ACC | AP | AUROC |
 |---|---:|---:|---:|
-| GenVideo-SN (mean over 10 generators) | 85.05 | 94.81 | 94.46 |
+| GenVideo-SN (mean over 10 generators) | 85.03 | 94.82 | 94.46 |
 | AI-Artist (mean over 8 collections) | 84.59 | 94.89 | 94.37 |
 
 Under nine degradations of GenVideo-SN (Gaussian blur, JPEG compression, and
-Gaussian noise at three strengths each), the mean AUROC is 95.27. VTC has
+Gaussian noise at three strengths each), the mean AUROC is 95.28. VTC has
 1.007M parameters and needs 0.487 GFLOPs per video.
 
 <p align="center"><img src="assets/accuracy_time.png" width="420" alt="AUROC against time per video"></p>
@@ -120,7 +120,14 @@ least eight frames spanning at least 7/24 s) are excluded. For each generated co
 generated videos in the manifest are paired with the first N real videos, where
 N is the number of eligible generated videos, capped at 1,000. This gives 7,359
 generated and 1,000 distinct real videos for GenVideo-SN and 379 videos for
-AI-Artist; the released test frames contain exactly these videos.
+AI-Artist; the released test frames contain exactly these videos. A video whose
+clip cannot be used (a frame with an aspect ratio above 6, or less than 8 pixels
+of content after black-border removal) is not evaluated and is never replaced
+by another video; such videos are listed in the log. A collection with such
+videos is evaluated on its first n usable real and first n usable generated
+videos, where n is the smaller of the two numbers. On GenVideo-SN, 16 videos
+cannot be used (one real video and 15 of WildScrape), so 7,341 generated and
+999 distinct real videos are evaluated; AI-Artist is unaffected.
 
 The results are written to `results/vtc/results.txt`, and the score of every
 video to `results/vtc/scores.csv`. Use `--benchmarks` (any of `genvideo_sn`,

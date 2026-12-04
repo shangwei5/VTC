@@ -113,3 +113,20 @@ def read_frames(folder, indices, transform=None, size=FRAME_SIZE):
     if clip.dtype != torch.uint8:
         raise TypeError('Degraded frames must stay uint8')
     return clip
+
+
+def unusable_reason(folder, indices):
+    """Why `read_frames` returns None for the frames `indices` of a folder."""
+    names = list_frames(folder)
+    if indices[0] < 0 or indices[-1] >= len(names):
+        return f'frame index out of range ({len(names)} frames)'
+    for k, i in enumerate(indices):   # the checks of crop_and_resize
+        image = cv2.imread(os.path.join(folder, names[i]))
+        if image is None:
+            return f'frame {names[i]} cannot be read'
+        height, width = image.shape[:2]
+        if height > 6 * width or width > 6 * height:
+            return f'aspect ratio above 6 ({width}x{height})'
+        if k == 0 and detect_black_border(image) is None:
+            return 'content smaller than 8 pixels after black-border removal'
+    return 'unknown'
